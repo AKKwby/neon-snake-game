@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>霓虹贪吃蛇</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #eaf3ff;
+      --muted: #90a2bd;
+      --panel: rgba(14, 25, 44, .88);
+      --line: rgba(151, 177, 213, .14);
+      --mint: #62f2bb;
+      --blue: #68a9ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px 18px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(40, 91, 145, .24), transparent 52%),
+        radial-gradient(ellipse at 10% 90%, rgba(44, 131, 111, .1), transparent 42%),
+        #080e19;
+    }
+    .game { width: min(100%, 760px); }
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .eyebrow {
+      margin: 0 0 5px;
+      color: var(--mint);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 38px); letter-spacing: -.045em; }
+    .sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .badge {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #b7c6dc;
+      background: rgba(18, 30, 49, .65);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .panel {
+      padding: 17px;
+      border: 1px solid rgba(145, 177, 215, .16);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 255, 255, .035);
+      backdrop-filter: blur(12px);
+    }
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 1px 2px 13px;
+    }
+    .stats { display: flex; gap: 24px; }
+    .stat-label {
+      display: block;
+      margin-bottom: 3px;
+      color: #7f91ac;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .13em;
+    }
+    .stat-value { font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .hud-tools { display: flex; align-items: center; gap: 14px; }
+    .status { display: flex; align-items: center; gap: 8px; color: #a7b6ca; font-size: 12px; }
+    button.auto-toggle { padding: 8px 11px; color: #b9c9de; font-size: 11px; }
+    button.auto-toggle[aria-pressed="true"] { color: #82f7c8; border-color: rgba(98, 242, 187, .45); background: rgba(44, 112, 89, .25); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #8290a4; box-shadow: 0 0 10px currentColor; }
+    .status[data-state="running"] .dot, .status[data-state="won"] .dot { color: var(--mint); background: var(--mint); }
+    .status[data-state="paused"] .dot { color: #ffc96b; background: #ffc96b; }
+    .status[data-state="over"] .dot { color: #ff7184; background: #ff7184; }
+    .board-wrap { position: relative; overflow: hidden; border: 1px solid rgba(147, 179, 216, .13); border-radius: 14px; background: #0a1322; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 4; }
+    .veil {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(5, 11, 20, .48);
+      backdrop-filter: blur(3px);
+      transition: opacity .18s ease;
+    }
+    .veil.hidden { opacity: 0; pointer-events: none; }
+    .message {
+      max-width: 360px;
+      padding: 22px 26px;
+      text-align: center;
+      border: 1px solid rgba(176, 204, 237, .2);
+      border-radius: 17px;
+      background: rgba(13, 24, 41, .92);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, .26);
+    }
+    .message h2 { margin: 0 0 7px; font-size: 22px; }
+    .message p { margin: 0; color: #a2b2c9; font-size: 13px; line-height: 1.65; }
+    .message strong { color: var(--mint); }
+    .actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+    button {
+      border: 1px solid rgba(145, 177, 215, .2);
+      border-radius: 10px;
+      padding: 10px 15px;
+      color: #dbe8f8;
+      background: #17253a;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    button:hover { transform: translateY(-1px); background: #20334c; border-color: rgba(145, 177, 215, .36); }
+    button:active { transform: translateY(0); }
+    button.primary { color: #082019; border-color: transparent; background: linear-gradient(135deg, #73f4c1, #5edbb7); box-shadow: 0 6px 20px rgba(69, 226, 171, .16); }
+    button.primary:hover { background: linear-gradient(135deg, #92ffd2, #6ce8c4); }
+    .bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 2px 1px;
+      color: #8292aa;
+      font-size: 11px;
+    }
+    kbd {
+      display: inline-block;
+      min-width: 22px;
+      padding: 3px 6px;
+      border: 1px solid rgba(159, 184, 216, .2);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      color: #c5d4e8;
+      background: rgba(29, 44, 65, .7);
+      font: inherit;
+      text-align: center;
+    }
+    .key-hint { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .mobile-controls { display: none; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 38px); justify-content: center; gap: 5px; margin-top: 13px; }
+    .mobile-controls button { padding: 0; font-size: 17px; touch-action: manipulation; }
+    .mobile-controls [data-dir="up"] { grid-column: 2; grid-row: 1; }
+    .mobile-controls [data-dir="left"] { grid-column: 1; grid-row: 2; }
+    .mobile-controls [data-dir="down"] { grid-column: 2; grid-row: 2; }
+    .mobile-controls [data-dir="right"] { grid-column: 3; grid-row: 2; }
+    @media (max-width: 560px) {
+      body { padding: 20px 12px; }
+      .panel { padding: 12px; border-radius: 17px; }
+      .badge { display: none; }
+      .bottom { align-items: flex-start; flex-direction: column; }
+      .mobile-controls { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">ARCADE · 001</p>
+        <h1>霓虹贪吃蛇</h1>
+        <p class="sub">吃掉能量点，让你的蛇不断变长。</p>
+      </div>
+      <div class="badge">经典模式 · 无尽挑战</div>
+    </header>
+
+    <section class="panel" aria-label="贪吃蛇游戏">
+      <div class="hud">
+        <div class="stats">
+          <div><span class="stat-label">得分</span><span class="stat-value" id="score">000</span></div>
+          <div><span class="stat-label">最高分</span><span class="stat-value" id="best">000</span></div>
+        </div>
+        <div class="hud-tools">
+          <button class="auto-toggle" id="autoButton" type="button" aria-pressed="false" title="自动寻找食物并避开身体">自动游玩</button>
+          <div class="status" id="status" data-state="ready"><span class="dot"></span><span id="statusText">等待开始</span></div>
+        </div>
+      </div>
+      <div class="board-wrap">
+        <canvas id="board" width="600" height="480" aria-label="贪吃蛇游戏区域"></canvas>
+        <div class="veil" id="veil">
+          <div class="message">
+            <h2 id="messageTitle">准备好了吗？</h2>
+            <p id="messageText">用方向键移动，吃掉发光的能量点。<br>别撞到墙壁，也别咬到自己。</p>
+            <div class="actions"><button class="primary" id="mainButton">开始游戏</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="mobile-controls" aria-label="方向控制">
+        <button data-dir="up" aria-label="向上">↑</button>
+        <button data-dir="left" aria-label="向左">←</button>
+        <button data-dir="down" aria-label="向下">↓</button>
+        <button data-dir="right" aria-label="向右">→</button>
+      </div>
+      <footer class="bottom">
+        <div class="key-hint"><span>移动</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>或 WASD</span></div>
+        <div><kbd>空格</kbd> 暂停　·　<kbd>Enter</kbd> 重新开始</div>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("board");
+      const ctx = canvas.getContext("2d");
+      const cols = 25;
+      const rows = 20;
+      const cell = canvas.width / cols;
+      const scoreEl = document.getElementById("score");
+      const bestEl = document.getElementById("best");
+      const statusEl = document.getElementById("status");
+      const statusText = document.getElementById("statusText");
+      const veil = document.getElementById("veil");
+      const messageTitle = document.getElementById("messageTitle");
+      const messageText = document.getElementById("messageText");
+      const mainButton = document.getElementById("mainButton");
+      const autoButton = document.getElementById("autoButton");
+
+      const directions = {
+        ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, W: { x: 0, y: -1 },
+        ArrowDown: { x: 0, y: 1 }, s: { x: 0, y: 1 }, S: { x: 0, y: 1 },
+        ArrowLeft: { x: -1, y: 0 }, a: { x: -1, y: 0 }, A: { x: -1, y: 0 },
+        ArrowRight: { x: 1, y: 0 }, d: { x: 1, y: 0 }, D: { x: 1, y: 0 }
+      };
+      let snake, food, direction, nextDirection, score, best, state, lastFrame, accumulator, autoPlay = false;
+
+      try { best = Number(localStorage.getItem("neon-snake-best")) || 0; }
+      catch { best = 0; }
+      bestEl.textContent = format(best);
+
+      function format(value) { return String(value).padStart(3, "0"); }
+      function reset() {
+        snake = [{ x: 12, y: 10 }, { x: 11, y: 10 }, { x: 10, y: 10 }];
+        direction = { x: 1, y: 0 };
+        nextDirection = direction;
+        score = 0;
+        food = placeFood();
+        state = "ready";
+        accumulator = 0;
+        scoreEl.textContent = format(score);
+        setStatus("ready", "等待开始");
+        showMessage("准备好了吗？", "用方向键移动，吃掉发光的能量点。<br>别撞到墙壁，也别咬到自己。", "开始游戏");
+        render();
+      }
+      function setStatus(value, label) {
+        statusEl.dataset.state = value;
+        statusText.textContent = label;
+      }
+      function showMessage(title, text, buttonText) {
+        messageTitle.textContent = title;
+        messageText.innerHTML = text;
+        mainButton.textContent = buttonText;
+        veil.classList.remove("hidden");
+      }
+      function hideMessage() { veil.classList.add("hidden"); }
+      function placeFood() {
+        let spot;
+        do {
+          spot = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * rows) };
+        } while (snake && snake.some(part => part.x === spot.x && part.y === spot.y));
+        return spot;
+      }
+      function start() {
+        if (state === "over" || state === "won") reset();
+        state = "running";
+        accumulator = 0;
+        lastFrame = performance.now();
+        setStatus("running", "游戏中");
+        hideMessage();
+      }
+      function pause() {
+        if (state !== "running") return;
+        state = "paused";
+        setStatus("paused", "已暂停");
+        showMessage("暂停一下", "按 <strong>空格</strong> 或点击按钮，继续这局游戏。", "继续游戏");
+      }
+      function resume() {
+        state = "running";
+        accumulator = 0;
+        lastFrame = performance.now();
+        setStatus("running", "游戏中");
+        hideMessage();
+      }
+      function endGame() {
+        state = "over";
+        setStatus("over", "游戏结束");
+        showMessage("游戏结束", `本局得分 <strong>${format(score)}</strong><br>再来一局，试着刷新最高分吧。`, "再玩一次");
+      }
+      function setDirection(candidate) {
+        if (!candidate) return;
+        if (candidate.x === -direction.x && candidate.y === -direction.y) return;
+        nextDirection = candidate;
+        if (state === "ready") start();
+      }
+      function updateAutoButton() {
+        autoButton.setAttribute("aria-pressed", String(autoPlay));
+        autoButton.textContent = autoPlay ? "关闭自动" : "自动游玩";
+      }
+      function toggleAutoPlay() {
+        autoPlay = !autoPlay;
+        updateAutoButton();
+        if (autoPlay) {
+          if (state === "over" || state === "won") reset();
+          if (state === "paused") resume();
+          else if (state !== "running") start();
+        }
+      }
+      function chooseAutoDirection() {
+        const key = point => `${point.x},${point.y}`;
+        const inside = point => point.x >= 0 && point.x < cols && point.y >= 0 && point.y < rows;
+        const moves = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
+        const blocked = new Set(snake.slice(1, -1).map(key));
+        const startKey = key(snake[0]);
+        const queue = [{ point: snake[0], first: null }];
+        const visited = new Set([startKey]);
+
+        for (let index = 0; index < queue.length; index++) {
+          const current = queue[index];
+          if (current.point.x === food.x && current.point.y === food.y && current.first) return current.first;
+          for (const move of moves) {
+            const point = { x: current.point.x + move.x, y: current.point.y + move.y };
+            const pointKey = key(point);
+            if (!inside(point) || blocked.has(pointKey) || visited.has(pointKey)) continue;
+            visited.add(pointKey);
+            queue.push({ point, first: current.first || move });
+          }
+        }
+
+        let safest = direction;
+        let bestValue = -Infinity;
+        for (const move of moves) {
+          const head = { x: snake[0].x + move.x, y: snake[0].y + move.y };
+          const eating = head.x === food.x && head.y === food.y;
+          const occupied = eating ? snake : snake.slice(0, -1);
+          if (!inside(head) || occupied.some(part => part.x === head.x && part.y === head.y)) continue;
+          const bodyAfterMove = [head, ...(eating ? snake : snake.slice(0, -1))];
+          const walls = new Set(bodyAfterMove.slice(1).map(key));
+          const areaQueue = [head];
+          const areaSeen = new Set([key(head)]);
+          for (let index = 0; index < areaQueue.length; index++) {
+            for (const stepMove of moves) {
+              const point = { x: areaQueue[index].x + stepMove.x, y: areaQueue[index].y + stepMove.y };
+              const pointKey = key(point);
+              if (inside(point) && !walls.has(pointKey) && !areaSeen.has(pointKey)) {
+                areaSeen.add(pointKey);
+                areaQueue.push(point);
+              }
+            }
+          }
+          const distance = Math.abs(head.x - food.x) + Math.abs(head.y - food.y);
+          const value = areaSeen.size * 10 - distance;
+          if (value > bestValue) { bestValue = value; safest = move; }
+        }
+        return safest;
+      }
+      function step() {
+        if (autoPlay) nextDirection = chooseAutoDirection();
+        direction = nextDirection;
+        const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+        const ate = head.x === food.x && head.y === food.y;
+        const body = ate ? snake : snake.slice(0, -1);
+        if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows || body.some(part => part.x === head.x && part.y === head.y)) {
+          endGame();
+          return;
+        }
+        snake.unshift(head);
+        if (ate) {
+          score += 10;
+          scoreEl.textContent = format(score);
+          if (score > best) {
+            best = score;
+            bestEl.textContent = format(best);
+            try { localStorage.setItem("neon-snake-best", String(best)); } catch { /* storage may be unavailable */ }
+          }
+          if (snake.length === cols * rows) {
+            state = "won";
+            setStatus("won", "成功通关");
+            showMessage("恭喜通关！", `你填满了整个棋盘，得分 <strong>${format(score)}</strong>。`, "再玩一次");
+            return;
+          }
+          food = placeFood();
+        } else {
+          snake.pop();
+        }
+      }
+      function drawCell(x, y, inset, color, radius) {
+        const size = cell - inset * 2;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x * cell + inset, y * cell + inset, size, size, radius);
+        ctx.fill();
+      }
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#0a1322";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "rgba(131, 164, 204, .055)";
+        ctx.lineWidth = 1;
+        for (let x = 1; x < cols; x++) {
+          ctx.beginPath(); ctx.moveTo(x * cell + .5, 0); ctx.lineTo(x * cell + .5, canvas.height); ctx.stroke();
+        }
+        for (let y = 1; y < rows; y++) {
+          ctx.beginPath(); ctx.moveTo(0, y * cell + .5); ctx.lineTo(canvas.width, y * cell + .5); ctx.stroke();
+        }
+
+        const pulse = .76 + Math.sin(performance.now() / 170) * .12;
+        ctx.save();
+        ctx.shadowColor = "#ff7288";
+        ctx.shadowBlur = 15;
+        ctx.fillStyle = `rgba(255, 114, 136, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc((food.x + .5) * cell, (food.y + .5) * cell, cell * .28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#ffe0e5";
+        ctx.beginPath();
+        ctx.arc((food.x + .5) * cell, (food.y + .5) * cell, cell * .1, 0, Math.PI * 2);
+        ctx.fill();
+
+        snake.slice().reverse().forEach((part, index) => {
+          const isHead = part === snake[0];
+          const alpha = isHead ? 1 : .52 + .42 * (snake.length - index) / snake.length;
+          const color = isHead ? "#7df7c5" : `rgba(77, 213, 169, ${alpha})`;
+          ctx.save();
+          if (isHead) { ctx.shadowColor = "#54e9b4"; ctx.shadowBlur = 13; }
+          drawCell(part.x, part.y, 2, color, 6);
+          ctx.restore();
+          if (isHead) {
+            const eyeOffsetX = direction.x === 0 ? 0 : direction.x * 3.2;
+            const eyeOffsetY = direction.y === 0 ? 0 : direction.y * 3.2;
+            const sideX = direction.y * 3.1;
+            const sideY = direction.x * -3.1;
+            ctx.fillStyle = "#0d4639";
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.arc((part.x + .5) * cell + eyeOffsetX + sideX * side, (part.y + .5) * cell + eyeOffsetY + sideY * side, 1.7, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        });
+      }
+      function frame(now) {
+        if (state === "running") {
+          accumulator += Math.min(now - lastFrame, 100);
+          const stepMs = Math.max(70, 145 - score * .65);
+          while (accumulator >= stepMs && state === "running") {
+            step();
+            accumulator -= stepMs;
+          }
+        }
+        lastFrame = now;
+        render();
+        requestAnimationFrame(frame);
+      }
+      document.addEventListener("keydown", event => {
+        if (event.key.startsWith("Arrow") || event.code === "Space") event.preventDefault();
+        if (directions[event.key]) {
+          if (autoPlay) { autoPlay = false; updateAutoButton(); }
+          setDirection(directions[event.key]);
+          return;
+        }
+        if (event.code === "Space" && !event.repeat) {
+          if (state === "running") pause();
+          else if (state === "paused") resume();
+          else if (state === "ready") start();
+        } else if (event.key === "Enter" && !event.repeat && (state === "over" || state === "won")) {
+          reset(); start();
+        }
+      });
+      mainButton.addEventListener("click", () => {
+        if (state === "paused") resume();
+        else { if (state === "over" || state === "won") reset(); start(); }
+      });
+      autoButton.addEventListener("click", toggleAutoPlay);
+      document.querySelectorAll("[data-dir]").forEach(button => {
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          const map = { up: directions.ArrowUp, down: directions.ArrowDown, left: directions.ArrowLeft, right: directions.ArrowRight };
+          if (autoPlay) { autoPlay = false; updateAutoButton(); }
+          setDirection(map[button.dataset.dir]);
+        });
+      });
+
+      reset();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
+
